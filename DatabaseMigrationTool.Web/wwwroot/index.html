@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database Migration Tool — ProjectDB</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">DB</div>
+      <div>
+        <h1>Database Migration Tool</h1>
+        <p id="connSummarySubtitle">Configure servers in Configurations or click Connect</p>
+      </div>
+    </div>
+
+    <nav class="main-nav">
+      <button class="nav-tab active" data-view="migration" type="button">Migration</button>
+      <button class="nav-tab" data-view="configurations" type="button">Configurations</button>
+      <button class="nav-tab" data-view="savedjson" type="button">Saved JSON</button>
+      <button class="nav-tab" data-view="history" type="button">Audit History</button>
+      <button class="nav-tab" data-view="logs" type="button">Logs</button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="btn btn-light btn-sm icon-theme-btn" id="helpGuideBtn" type="button" title="User Guide" aria-label="User Guide">?</button>
+      <button class="btn btn-light btn-sm icon-theme-btn" id="themeToggleBtn" type="button" title="Switch theme" aria-label="Switch theme"></button>
+      <div id="connStatusPill" class="conn-pill disconnected">
+        <span class="dot"></span>
+        <span id="connStatusText">Not Connected</span>
+      </div>
+      <button class="btn btn-primary btn-sm" id="quickConnectBtn" type="button">Connect</button>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: MIGRATION WORKSPACE ==================== -->
+  <div id="view-migration">
+    <nav class="stepper-bar">
+      <div class="stepper-inner">
+        <button class="step-item active" data-step="1" type="button">
+          <span class="step-num">1</span>
+          <span class="step-label">Select &amp; Pair Tables</span>
+        </button>
+        <div class="step-divider"></div>
+        <button class="step-item" data-step="2" type="button" id="navStep2" disabled>
+          <span class="step-num">2</span>
+          <span class="step-label">Map Columns</span>
+        </button>
+        <div class="step-divider"></div>
+        <button class="step-item" data-step="3" type="button" id="navStep3" disabled>
+          <span class="step-num">3</span>
+          <span class="step-label">Run Migration</span>
+        </button>
+        <div class="step-divider"></div>
+        <button class="step-item" data-step="4" type="button" id="navStep4" disabled>
+          <span class="step-num">4</span>
+          <span class="step-label">Overview Dashboard</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="workspace">
+      <!-- STEP 1: DATABASES & TABLE PAIRING -->
+      <section id="step1View" class="step-view">
+        <div class="toolbar-card">
+          <div class="db-selectors">
+            <div class="db-field">
+              <label>Source Database (DB1)</label>
+              <select id="srcDbSelect" disabled><option value="">Connect first...</option></select>
+            </div>
+            <div class="db-arrow">&rarr;</div>
+            <div class="db-field">
+              <label>Destination Database (DB2)</label>
+              <select id="dstDbSelect" disabled><option value="">Connect first...</option></select>
+            </div>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn btn-primary" id="goStep2Btn" disabled>Next: Map Columns &rarr;</button>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="title-inline">
+                <h3>Source Tables <span id="srcTableCount" class="count-tag">0</span></h3>
+                <label class="checkbox-inline"><input type="checkbox" id="srcSelectAll" disabled /> Select All</label>
+              </div>
+              <input type="text" id="srcTableFilter" class="search-sm" placeholder="Search source..." disabled />
+            </div>
+            <div id="srcTablesList" class="list-scroll">
+              <div class="empty-msg">Click <strong>Connect</strong> in the top bar to load databases.</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="title-inline">
+                <h3>Destination Tables <span id="dstTableCount" class="count-tag">0</span></h3>
+                <label class="checkbox-inline"><input type="checkbox" id="dstSelectAll" disabled /> Select All</label>
+              </div>
+              <input type="text" id="dstTableFilter" class="search-sm" placeholder="Search destination..." disabled />
+            </div>
+            <div id="dstTablesList" class="list-scroll">
+              <div class="empty-msg">Click <strong>Connect</strong> in the top bar to load databases.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Pairing Action Bar -->
+        <div class="pair-action-bar">
+          <div class="title-inline">
+            <span id="selectionSummary" class="hint">Connect to select and pair tables</span>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary btn-sm" id="pairSelectedBtn" disabled>+ Pair Checked (0 &harr; 0)</button>
+            <button class="btn btn-secondary btn-sm" id="autoMatchBtn" disabled>Auto-Match by Name</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="title-inline">
+              <h3>Migration Queue <span id="pairCount" class="count-tag">0</span></h3>
+              <span class="hint">Tables queued for column mapping &amp; transfer</span>
+            </div>
+            <div class="actions">
+              <input type="text" id="queueFilterInput" class="search-sm" placeholder="Filter queue..." style="width:170px;" />
+              <button class="btn btn-secondary btn-sm" id="unpairedBtn" disabled>Unpaired (<span id="unpairedCount">0</span>)</button>
+              <button class="btn btn-secondary btn-sm" id="sortFkBtn" disabled>Sort by FK Order</button>
+              <button class="btn btn-link btn-sm" id="clearPairsBtn" disabled>Clear Queue</button>
+            </div>
+          </div>
+          <div id="pairsList" class="queue-list">
+            <div class="empty-msg">No tables paired yet. Check tables above and click <strong>+ Pair Checked</strong> or <strong>Auto-Match by Name</strong>.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: COLUMN MAPPING -->
+      <section id="step2View" class="step-view hidden">
+        <div class="toolbar-card">
+          <div class="title-inline">
+            <button class="btn btn-secondary btn-sm" id="backStep1Btn">&larr; Tables</button>
+            <span class="hint">Review and customize column mappings per table</span>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn btn-secondary" id="reloadMappingsBtn">Reload / Auto-Map</button>
+            <button class="btn btn-secondary" id="saveMappingsBtn">Save Profiles (JSON)</button>
+            <button class="btn btn-primary" id="goStep3Btn">Next: Run Migration &rarr;</button>
+          </div>
+        </div>
+
+        <div id="mappingProgressBanner" class="hidden"></div>
+
+        <div class="mapper-layout">
+          <aside class="panel mapper-sidebar">
+            <div class="panel-header">
+              <h3>Tables <span id="mapperTableCount" class="count-tag">0</span></h3>
+              <input type="text" id="mapperTableFilter" class="search-sm" placeholder="Filter tables..." style="width:100%;margin-top:6px;" />
+            </div>
+            <div id="mapperTableList" class="mapper-nav"></div>
+          </aside>
+
+          <div class="panel mapper-main">
+            <div class="panel-header">
+              <div class="title-inline">
+                <h3 id="activePairTitle">Select a table</h3>
+                <span id="activePairStats" class="count-tag">0/0 mapped</span>
+              </div>
+              <div class="actions">
+                <div class="segmented" id="colStatusFilter">
+                  <button class="seg-btn active" data-filter="all" type="button">All</button>
+                  <button class="seg-btn" data-filter="mapped" type="button">Mapped</button>
+                  <button class="seg-btn" data-filter="unmapped" type="button">Unmapped</button>
+                  <button class="seg-btn" data-filter="issues" type="button">Issues</button>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="includeAllBtn">Include All</button>
+                <button class="btn btn-secondary btn-sm" id="excludeAllBtn">Include None</button>
+              </div>
+            </div>
+            <div id="savedSuggestionBanner" class="suggestion-strip hidden"></div>
+            <div id="mappingValidation" class="validation-strip hidden"></div>
+            <div id="mappingGridContainer" class="mapping-scroll"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: MODE, DB HEALTH & EXECUTION -->
+      <section id="step3View" class="step-view hidden">
+        <div class="toolbar-card">
+          <div class="title-inline">
+            <button class="btn btn-secondary btn-sm" id="backStep2Btn">&larr; Column Mappings</button>
+            <span class="hint">Chunked processing with adaptive DB-load parallelism</span>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn btn-secondary" id="previewBtn">Preview Mappings</button>
+            <button class="btn btn-secondary hidden" id="retryFailedBtn" type="button">Retry Failed Tables (0)</button>
+            <button class="btn btn-danger hidden" id="cancelTransferBtn">Cancel Job</button>
+            <button class="btn btn-primary" id="transferBtn">Start Migration</button>
+          </div>
+        </div>
+
+        <!-- DB Health & Engine Strip -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Destination DB Health &amp; Parallelism</h3>
+            <button class="btn btn-secondary btn-sm" id="refreshHealthBtn" type="button">Refresh Health</button>
+          </div>
+          <div id="healthStrip" class="health-grid">
+            <div class="health-stat"><span class="label">Load Level</span><strong id="hlLoad">—</strong></div>
+            <div class="health-stat"><span class="label">Active Requests</span><strong id="hlActiveReq">—</strong></div>
+            <div class="health-stat"><span class="label">Runnable Tasks</span><strong id="hlRunnable">—</strong></div>
+            <div class="health-stat"><span class="label">Blocked Sessions</span><strong id="hlBlocked">—</strong></div>
+            <div class="health-stat"><span class="label">Workers (Active / Target)</span><strong id="hlWorkers">0 / —</strong></div>
+            <div class="health-stat"><span class="label">Chunk Size</span><strong id="hlChunkSize">—</strong></div>
+          </div>
+        </div>
+
+        <div id="step3ValidationBanner" class="validation-strip hidden"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Migration Mode</h3>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="sortFkTransfer" checked /> Execute in FK Dependency Waves
+            </label>
+          </div>
+          <div class="mode-cards" id="modeCards">
+            <label class="mode-card selected">
+              <input type="radio" name="migMode" value="Append" checked />
+              <strong>Append</strong>
+              <span>Inserts all source rows into destination. Fails if duplicate PKs exist.</span>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="migMode" value="SkipDuplicates" />
+              <strong>Skip Duplicates</strong>
+              <span>Inserts only rows whose primary key does not already exist in destination.</span>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="migMode" value="Upsert" />
+              <strong>Upsert</strong>
+              <span>Updates existing rows when non-key values changed, and inserts new rows.</span>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="migMode" value="TruncateAndReload" />
+              <strong>Truncate &amp; Reload</strong>
+              <span>Clears destination table first, then loads all source rows fresh.</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="resultsPanel" class="panel hidden">
+          <div class="panel-header">
+            <h3>Execution Progress &amp; Results</h3>
+            <button class="btn btn-link btn-sm" id="viewRunLogBtn" type="button">View Run Log</button>
+          </div>
+          <div id="resultsBox"></div>
+        </div>
+      </section>
+
+      <!-- STEP 4: OVERVIEW DASHBOARD -->
+      <section id="step4View" class="step-view hidden">
+        <div class="toolbar-card">
+          <div class="title-inline">
+            <span id="dashStatusBadge" class="status-chip ok">Completed</span>
+            <strong id="dashTitle">Migration Overview</strong>
+            <span id="dashSubtitle" class="hint">—</span>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn btn-secondary hidden" id="dashRetryFailedBtn" type="button">Retry Failed Tables (0)</button>
+            <button class="btn btn-secondary" id="dashViewLogBtn" type="button">View Run Log</button>
+            <button class="btn btn-secondary" id="dashViewHistoryBtn" type="button">Audit History</button>
+            <button class="btn btn-primary" id="dashNewMigrationBtn" type="button">New Migration</button>
+          </div>
+        </div>
+
+        <div id="dashKpiGrid" class="dash-kpi-grid"></div>
+
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-header"><h3>Table Completion &amp; Success Rate</h3></div>
+            <div id="dashTableBreakdown"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>Row Throughput Breakdown</h3></div>
+            <div id="dashRowBreakdown"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="title-inline">
+              <h3>Per-Table Execution Summary</h3>
+              <div class="segmented" id="dashTableFilter">
+                <button class="seg-btn active" data-filter="all" type="button">All</button>
+                <button class="seg-btn" data-filter="ok" type="button">Succeeded</button>
+                <button class="seg-btn" data-filter="failed" type="button">Failed</button>
+              </div>
+            </div>
+            <input type="text" id="dashSearchInput" class="search-sm" placeholder="Filter tables..." />
+          </div>
+          <div id="dashTableContainer" class="mapping-scroll" style="max-height:360px;min-height:180px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 2: CONFIGURATIONS ==================== -->
+  <div id="view-configurations" class="hidden">
+    <main class="workspace">
+      <div class="split-2">
+        <!-- Server Connections -->
+        <section class="panel">
+          <div class="panel-header">
+            <div class="title-inline">
+              <h3>Server Connections</h3>
+              <div class="segmented">
+                <button class="seg-btn active" id="modeFormBtn" type="button">Form</button>
+                <button class="seg-btn" id="modeJsonBtn" type="button">Raw JSON</button>
+              </div>
+            </div>
+            <div class="actions">
+              <label class="checkbox-inline"><input type="checkbox" id="persistConfig" checked /> Save to appsettings.json</label>
+              <button class="btn btn-primary btn-sm" id="connectBtn" type="button">Apply &amp; Connect</button>
+            </div>
+          </div>
+
+          <div id="connFormView" class="split-2">
+            <div class="conn-box">
+              <h4>Source Server (DB1)</h4>
+              <div class="form-row"><label>Server / Instance</label><input type="text" id="srcServer" /></div>
+              <div class="form-row">
+                <label>Authentication</label>
+                <select id="srcAuth">
+                  <option value="windows">Windows Authentication</option>
+                  <option value="sql">SQL Server Authentication</option>
+                </select>
+              </div>
+              <div id="srcSqlFields" class="hidden">
+                <div class="form-row"><label>User ID</label><input type="text" id="srcUser" /></div>
+                <div class="form-row"><label>Password</label><input type="password" id="srcPass" placeholder="Leave blank to keep existing" /></div>
+              </div>
+              <div class="conn-footer">
+                <button class="btn btn-secondary btn-sm" id="testSrcBtn" type="button">Test Source</button>
+                <span id="srcTestResult" class="hint"></span>
+              </div>
+            </div>
+
+            <div class="conn-box">
+              <h4>Destination Server (DB2)</h4>
+              <div class="form-row"><label>Server / Instance</label><input type="text" id="dstServer" /></div>
+              <div class="form-row">
+                <label>Authentication</label>
+                <select id="dstAuth">
+                  <option value="windows">Windows Authentication</option>
+                  <option value="sql">SQL Server Authentication</option>
+                </select>
+              </div>
+              <div id="dstSqlFields" class="hidden">
+                <div class="form-row"><label>User ID</label><input type="text" id="dstUser" /></div>
+                <div class="form-row"><label>Password</label><input type="password" id="dstPass" placeholder="Leave blank to keep existing" /></div>
+              </div>
+              <div class="conn-footer">
+                <button class="btn btn-secondary btn-sm" id="testDstBtn" type="button">Test Destination</button>
+                <span id="dstTestResult" class="hint"></span>
+              </div>
+            </div>
+          </div>
+
+          <div id="connJsonView" class="hidden">
+            <div class="json-toolbar">
+              <span class="hint">Edit <code>ConnectionStrings</code> JSON directly.</span>
+              <button class="btn btn-secondary btn-sm" id="formatJsonBtn" type="button">Format JSON</button>
+            </div>
+            <textarea id="rawJsonEditor" class="json-editor" spellcheck="false"></textarea>
+          </div>
+        </section>
+
+        <!-- Engine & Performance Settings -->
+        <section class="panel">
+          <div class="panel-header">
+            <h3>Engine, Chunking &amp; Parallelism</h3>
+            <button class="btn btn-primary btn-sm" id="saveEngineConfigBtn" type="button">Save Engine Settings</button>
+          </div>
+
+          <div class="split-2">
+            <div class="form-row">
+              <label>Chunk Size (rows per batch)</label>
+              <input type="number" id="cfgChunkSize" min="1000" max="250000" step="1000" />
+              <span class="hint">Recommended: 25,000 – 50,000 for lakhs of rows</span>
+            </div>
+            <div class="form-row">
+              <label>Max Parallel Workers</label>
+              <input type="number" id="cfgMaxWorkers" min="1" max="16" />
+              <span class="hint">Concurrent tables per FK wave (1–16)</span>
+            </div>
+            <div class="form-row">
+              <label>Command Timeout (seconds, 0 = unlimited)</label>
+              <input type="number" id="cfgTimeout" min="0" />
+            </div>
+            <div class="form-row">
+              <label>DB Health Poll Interval (ms)</label>
+              <input type="number" id="cfgHealthInterval" min="1000" max="30000" step="500" />
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgAdaptive" />
+              <span><strong>Adaptive Parallelism:</strong> Automatically scale workers up/down based on Destination SQL Server load &amp; blocking</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgCommitPerChunk" />
+              <span><strong>Commit Per Chunk:</strong> Commit each chunk independently (prevents transaction log bloat on lakhs of rows)</span>
+            </label>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 3: SAVED JSON PROFILES ==================== -->
+  <div id="view-savedjson" class="hidden">
+    <main class="workspace">
+      <div class="mapper-layout">
+        <aside class="panel mapper-sidebar">
+          <div class="panel-header">
+            <h3>Saved Profiles <span id="savedJsonCount" class="count-tag">0</span></h3>
+            <button class="btn btn-secondary btn-sm" id="refreshSavedJsonBtn" type="button">Refresh</button>
+          </div>
+          <input type="text" id="savedJsonFilter" class="search-sm" placeholder="Filter profiles..." style="width:100%;margin-bottom:8px;" />
+          <div id="savedJsonList" class="mapper-nav"></div>
+        </aside>
+
+        <div class="panel mapper-main">
+          <div class="panel-header">
+            <div class="title-inline">
+              <h3 id="savedJsonTitle">Select a saved JSON profile</h3>
+              <div class="segmented" id="savedViewModeToggle">
+                <button class="seg-btn active" data-mode="form" type="button">Form</button>
+                <button class="seg-btn" data-mode="json" type="button">Raw JSON</button>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-danger btn-sm" id="deleteSavedJsonBtn" disabled>Delete</button>
+            </div>
+          </div>
+          <div id="savedFormViewer" class="mapping-scroll">
+            <div class="empty-msg">Select a profile on the left to inspect its column mappings.</div>
+          </div>
+          <pre id="savedJsonViewer" class="code-viewer hidden">Select a profile on the left to inspect its JSON mapping.</pre>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 4: AUDIT HISTORY ==================== -->
+  <div id="view-history" class="hidden">
+    <main class="workspace">
+      <div class="mapper-layout">
+        <aside class="panel mapper-sidebar">
+          <div class="panel-header">
+            <h3>Migration Runs <span id="historyCount" class="count-tag">0</span></h3>
+            <button class="btn btn-secondary btn-sm" id="refreshHistoryBtn" type="button">Refresh</button>
+          </div>
+          <div id="historyList" class="mapper-nav"></div>
+        </aside>
+
+        <div class="panel mapper-main">
+          <div class="panel-header">
+            <h3 id="historyDetailTitle">Select a migration run</h3>
+            <button class="btn btn-secondary btn-sm hidden" id="historyViewLogBtn" type="button">Open Run Log</button>
+          </div>
+          <div id="historyDetailBox" class="mapping-scroll" style="padding:12px;">
+            <div class="empty-msg">Select a run on the left to inspect its audit summary, duration, and per-table results.</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 5: PROCESS LOGS ==================== -->
+  <div id="view-logs" class="hidden">
+    <main class="workspace">
+      <div class="mapper-layout">
+        <aside class="panel mapper-sidebar">
+          <div class="panel-header">
+            <h3>Log Files</h3>
+            <button class="btn btn-secondary btn-sm" id="refreshLogsBtn" type="button">Refresh</button>
+          </div>
+          <div id="logFilesList" class="mapper-nav"></div>
+        </aside>
+
+        <div class="panel mapper-main">
+          <div class="panel-header">
+            <h3 id="activeLogTitle">Live Process Logs</h3>
+            <div class="actions">
+              <button class="btn btn-secondary btn-sm" id="viewLiveLogsBtn" type="button">Live Tail</button>
+              <button class="btn btn-secondary btn-sm" id="downloadLogBtn" type="button" disabled>Download</button>
+            </div>
+          </div>
+          <pre id="logContentViewer" class="code-viewer">Waiting for logs...</pre>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- General Modal Popup -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modalTitle">Dialog</h3>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Close">&times;</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFooter" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

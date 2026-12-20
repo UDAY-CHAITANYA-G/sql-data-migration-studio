@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Configuration\AppConfiguration.cs" Link="Configuration\AppConfiguration.cs" />
+    <Compile Include="..\Models\ColumnInfo.cs" Link="Models\ColumnInfo.cs" />
+    <Compile Include="..\Models\ColumnMapping.cs" Link="Models\ColumnMapping.cs" />
+    <Compile Include="..\Models\TablePair.cs" Link="Models\TablePair.cs" />
+    <Compile Include="..\Services\SqlMigrationService.cs" Link="Services\SqlMigrationService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\appsettings.json" Link="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+  </ItemGroup>
+</Project>
